@@ -3,7 +3,7 @@ module github.com/yupsh/yup-wc
 go 1.26.4
 
 require (
-	github.com/gloo-foo/cli v0.2.0
+	github.com/gloo-foo/cli v0.3.0
 	github.com/gloo-foo/cmd-wc v0.2.0
 )
 
