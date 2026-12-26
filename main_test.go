@@ -1,68 +1,24 @@
 package main
 
 import (
-	"context"
 	"testing"
 
-	clix "github.com/gloo-foo/cli"
-	"github.com/spf13/afero"
-	urf "github.com/urfave/cli/v3"
+	"github.com/gloo-foo/cli/clitest"
 )
 
-// parse runs args through a bare command carrying the wrapper's flags and
-// returns the parsed accessor, so flag-dependent helpers are tested against real
-// parsed flags.
-func parse(t *testing.T, args ...string) *urf.Command {
-	t.Helper()
-	var got *urf.Command
-	app := &urf.Command{
-		Name:   name,
-		Flags:  spec.Flags,
-		Action: func(_ context.Context, c *urf.Command) error { got = c; return nil },
-	}
-	if err := app.Run(context.Background(), args); err != nil {
-		t.Fatalf("parse: %v", err)
-	}
-	return got
+func TestProgram(t *testing.T) {
+	const stdin = "b\na\n"
+	clitest.Check(t, program(), clitest.Files{
+		"one": "b 2\na 10\na 10\nC 1\n",
+		"two": "x y\n",
+	}, []clitest.Case{
+		{Args: []string{"one", "two"}, Stdin: stdin, Stdout: "5 10 22\n"},
+		{Args: []string{"-l"}, Stdin: stdin, Stdout: "2\n"},
+		{Args: []string{"-w", "one"}, Stdin: stdin, Stdout: "8\n"},
+		{Args: []string{"-c", "one"}, Stdin: stdin, Stdout: "18\n"},
+		{Args: []string{"-m", "one"}, Stdin: stdin, Stdout: "18\n"},
+		{Args: []string{"-L", "one"}, Stdin: stdin, Stdout: "4\n"},
+	})
 }
 
-func TestOptions(t *testing.T) {
-	cases := []struct {
-		name string
-		args []string
-		want int
-	}{
-		{"none", []string{name}, 0},
-		{"lines", []string{name, "-l"}, 1},
-		{"words", []string{name, "-w"}, 1},
-		{"bytes", []string{name, "-c"}, 1},
-		{"chars", []string{name, "-m"}, 1},
-		{"max-line-length", []string{name, "-L"}, 1},
-		{"all", []string{name, "-l", "-w", "-c", "-m", "-L"}, 5},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := len(options(parse(t, tc.args...))); got != tc.want {
-				t.Fatalf("options len=%d, want %d", got, tc.want)
-			}
-		})
-	}
-}
-
-func TestBuild(t *testing.T) {
-	src, filter, err := build(clix.Invocation{Args: parse(t, name), Fs: afero.NewMemMapFs()})
-	if err != nil || src == nil || filter == nil {
-		t.Fatalf("build: src=%v filter=%v err=%v", src, filter, err)
-	}
-}
-
-func Test_main(t *testing.T) {
-	orig := runMain
-	t.Cleanup(func() { runMain = orig })
-	var gotName clix.Name
-	runMain = func(s clix.Spec, _ clix.Version) { gotName = s.Name }
-	main()
-	if gotName != name {
-		t.Fatalf("main used spec %q, want %s", gotName, name)
-	}
-}
+func TestMain_Version(t *testing.T) { clitest.CheckMain(t, main) }

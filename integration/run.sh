@@ -3,19 +3,13 @@
 # Integration checks for yup-wc, run inside a Debian (GNU coreutils) container.
 #
 # yup-wc is NOT byte-compatible with GNU `wc`, so this harness uses `assert`
-# (exact-output) checks rather than `parity` against the reference. Two
-# documented divergences make GNU parity impossible (see cmd-wc COMPATIBILITY.md):
-#   1. No field padding: yup-wc emits bare space-separated integers, while GNU
-#      right-aligns each count in a common-width, leading-space-padded field and
-#      (for file operands) appends the filename. With stdin GNU omits the name
-#      but still pads.
-#   2. Line terminators excluded: the gloo stream strips the trailing newline
-#      from each line, so yup-wc's byte (-c) and char (-m) counts exclude the
-#      newlines that GNU `wc` includes in its byte count.
+# (exact-output) checks rather than `parity` against the reference. The
+# numbers are those of GNU, but yup-wc writes no padding and no file name (see
+# cmd-wc COMPATIBILITY.md).
 #
 # To make each divergence concrete, every assert also prints the GNU `wc`
 # output for the same input so the difference is visible in the log.
-set -eu
+set -o errexit -o nounset
 
 fails=0
 
@@ -49,8 +43,8 @@ long='hello world
 foo
 '
 
-# Default: lines, words, bytes (bytes exclude the 2 stripped newlines: GNU = 11).
-assert '2 2 9' '' "$two"
+# Default: lines, words, bytes.
+assert '2 2 11' '' "$two"
 
 # -l: newline count (matches GNU's value, but GNU pads to a width).
 assert '2' '-l' "$two"
@@ -58,17 +52,17 @@ assert '2' '-l' "$two"
 # -w: word count (matches GNU's value; GNU pads).
 assert '5' '-w' "$words"
 
-# -c: byte count, EXCLUDING line terminators (GNU includes them -> 11).
-assert '9' '-c' "$two"
+# -c: byte count.
+assert '11' '-c' "$two"
 
-# -m: character (rune) count, excluding newlines (GNU -m here -> 7 incl. newlines).
-assert '5' '-m' "$uni"
+# -m: character count.
+assert '7' '-m' "$uni"
 
 # -L: longest line length in bytes (matches GNU's value; GNU pads).
 assert '11' '-L' "$long"
 
 # Multiple flags select multiple columns in GNU field order (lines words bytes).
-assert '2 2 9' '-l -w -c' "$two"
+assert '2 2 11' '-l -w -c' "$two"
 
 if [ "$fails" -ne 0 ]; then
   printf '\n%s check(s) failed\n' "$fails"
